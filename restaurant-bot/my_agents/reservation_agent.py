@@ -1,4 +1,5 @@
 from agents import Agent, RunContextWrapper
+from guardrails import restaurant_output_guardrail
 from models import RestaurantContext
 from tools import (
     check_availability,
@@ -47,4 +48,7 @@ reservation_agent = Agent(
         cancel_reservation,
     ],
     hooks=AgentToolUsageLoggingHooks(),
+    output_guardrails=[
+        restaurant_output_guardrail,
+    ],
 )

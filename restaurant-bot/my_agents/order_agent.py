@@ -1,4 +1,5 @@
 from agents import Agent, RunContextWrapper
+from guardrails import restaurant_output_guardrail
 from models import RestaurantContext
 from tools import (
     get_full_menu,
@@ -45,4 +46,7 @@ order_agent = Agent(
         cancel_order,
     ],
     hooks=AgentToolUsageLoggingHooks(),
+    output_guardrails=[
+        restaurant_output_guardrail,
+    ],
 )

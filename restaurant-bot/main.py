@@ -4,7 +4,13 @@ dotenv.load_dotenv()
 
 import asyncio
 import streamlit as st
-from agents import Runner, SQLiteSession
+from agents import (
+    InputGuardrailTripwireTriggered,
+    OutputGuardrailTripwireTriggered,
+    Runner,
+    SQLiteSession,
+)
+from guardrails import build_input_guardrail_message, build_output_guardrail_message
 from models import RestaurantContext
 from my_agents.triage_agent import triage_agent
 
@@ -51,32 +57,39 @@ async def run_agent(message):
 
         st.session_state["text_placeholder"] = text_placeholder
 
-        stream = Runner.run_streamed(
-            st.session_state["agent"],
-            message,
-            session=session,
-            context=restaurant_ctx,
-        )
+        try:
+            stream = Runner.run_streamed(
+                st.session_state["agent"],
+                message,
+                session=session,
+                context=restaurant_ctx,
+            )
 
-        async for event in stream.stream_events():
-            if event.type == "raw_response_event":
+            async for event in stream.stream_events():
+                if event.type == "raw_response_event":
 
-                if event.data.type == "response.output_text.delta":
-                    response += event.data.delta
-                    text_placeholder.write(response.replace("$", "\$"))
+                    if event.data.type == "response.output_text.delta":
+                        response += event.data.delta
+                        text_placeholder.write(response.replace("$", "\$"))
 
-            elif event.type == "agent_updated_stream_event":
+                elif event.type == "agent_updated_stream_event":
 
-                if st.session_state["agent"].name != event.new_agent.name:
+                    if st.session_state["agent"].name != event.new_agent.name:
 
-                    st.write(f"🤖 {event.new_agent.name}에게 연결합니다...")
+                        st.write(f"🤖 {event.new_agent.name}에게 연결합니다...")
 
-                    st.session_state["agent"] = event.new_agent
+                        st.session_state["agent"] = event.new_agent
 
-                    text_placeholder = st.empty()
+                        text_placeholder = st.empty()
 
-                    st.session_state["text_placeholder"] = text_placeholder
-                    response = ""
+                        st.session_state["text_placeholder"] = text_placeholder
+                        response = ""
+        except InputGuardrailTripwireTriggered as exc:
+            reason = getattr(getattr(exc, "guardrail_result", None), "reason", "")
+            st.write(build_input_guardrail_message(reason))
+        except OutputGuardrailTripwireTriggered:
+            st.write(build_output_guardrail_message())
+            st.session_state["text_placeholder"].empty()
 
 
 message = st.chat_input(

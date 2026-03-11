@@ -1,6 +1,12 @@
 import streamlit as st
 from agents import function_tool, AgentHooks, Agent, Tool, RunContextWrapper
 from models import RestaurantContext
+from complaint_utils import (
+    build_discount_offer,
+    build_manager_callback_offer,
+    build_refund_offer,
+    classify_complaint_severity,
+)
 import random
 from datetime import datetime, timedelta
 
@@ -157,6 +163,66 @@ def cancel_order(context: RestaurantContext, order_id: str, reason: str = "") ->
         f"  Reason: {reason if reason else 'Customer request'}\n"
         f"  Refund will be processed if payment was made."
     )
+
+
+# =============================================================================
+# COMPLAINT TOOLS
+# =============================================================================
+
+
+@function_tool
+def offer_refund_resolution(
+    context: RestaurantContext,
+    issue_summary: str = "",
+) -> str:
+    """
+    Offer a refund review for dissatisfied guests.
+
+    Args:
+        issue_summary: Short description of the complaint
+    """
+    result = build_refund_offer(context.customer_name)
+    if issue_summary:
+        result += f" Issue noted: {issue_summary}."
+    return result
+
+
+@function_tool
+def offer_discount_resolution(
+    context: RestaurantContext,
+    issue_summary: str = "",
+) -> str:
+    """
+    Offer a goodwill discount for a future order.
+
+    Args:
+        issue_summary: Short description of the complaint
+    """
+    result = build_discount_offer(context.customer_name)
+    if issue_summary:
+        result += f" Issue noted: {issue_summary}."
+    return result
+
+
+@function_tool
+def escalate_to_manager_callback(
+    context: RestaurantContext,
+    issue_summary: str,
+) -> str:
+    """
+    Escalate a serious complaint for manager follow-up.
+
+    Args:
+        issue_summary: Short description of the complaint
+    """
+    severity = classify_complaint_severity(issue_summary)
+    result = build_manager_callback_offer(context.customer_name)
+    result += f" Complaint severity: {severity}."
+    if context.phone:
+        result += f" We will call the number ending in {context.phone[-4:]}."
+    else:
+        result += " Please share the best callback number."
+    return result
 
 
 # =============================================================================
