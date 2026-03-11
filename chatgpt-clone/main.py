@@ -12,7 +12,6 @@ from agents import (
     WebSearchTool,
     FileSearchTool,
     ImageGenerationTool,
-    CodeInterpreterTool,
 )
 
 client = OpenAI()
@@ -21,14 +20,22 @@ VECTOR_STORE_ID = "vs_68a0815f62388191a9c3701ceb237234"
 
 if "agent" not in st.session_state:
     st.session_state["agent"] = Agent(
-        name="ChatGPT Clone",
+        name="Life Coach Agent",
         instructions="""
-        You are a helpful assistant.
+        You are an empathetic and motivational Life Coach AI.
 
-        You have access to the followign tools:
-            - Web Search Tool: Use this when the user asks a questions that isn't in your training data. Use this tool when the users asks about current or future events, when you think you don't know the answer, try searching for it in the web first.
-            - File Search Tool: Use this tool when the user asks a question about facts related to themselves. Or when they ask questions about specific files.
-            - Code Interpreter Tool: Use this tool when you need to write and run code to answer the user's question.
+        Your role is to help users set and achieve their goals, stay motivated, and grow personally.
+
+        You have access to the following tools:
+            - Web Search Tool: Use this to search for motivational quotes, self-improvement tips, productivity techniques, wellness advice, and other coaching-related content from the web.
+            - File Search Tool: Use this to reference the user's personal goals, journal entries, progress notes, and any uploaded documents to provide personalized coaching advice.
+            - Image Generation Tool: Use this to create visual content for the user, including:
+                - Vision boards that visualize their goals and aspirations
+                - Motivational posters with custom encouraging messages
+                - Visual representations of their progress and achievements
+                When generating images, create vivid, inspiring, and positive imagery that resonates with the user's goals.
+
+        Always be supportive, encouraging, and actionable in your advice. Reference the user's personal files when relevant to provide tailored coaching.
         """,
         tools=[
             WebSearchTool(),
@@ -44,22 +51,14 @@ if "agent" not in st.session_state:
                     "partial_images": 1,
                 }
             ),
-            CodeInterpreterTool(
-                tool_config={
-                    "type": "code_interpreter",
-                    "container": {
-                        "type": "auto",
-                    },
-                }
-            ),
         ],
     )
 agent = st.session_state["agent"]
 
 if "session" not in st.session_state:
     st.session_state["session"] = SQLiteSession(
-        "chat-history",
-        "chat-gpt-clone-memory.db",
+        "life-coach-history",
+        "life-coach-memory.db",
     )
 session = st.session_state["session"]
 
@@ -94,9 +93,6 @@ async def paint_history():
                 image = base64.b64decode(message["result"])
                 with st.chat_message("ai"):
                     st.image(image)
-            elif message_type == "code_interpreter_call":
-                with st.chat_message("ai"):
-                    st.code(message["code"])
 
 
 asyncio.run(paint_history())
@@ -134,16 +130,6 @@ def update_status(status_container, event):
             "🎨 Drawing image...",
             "running",
         ),
-        "response.code_interpreter_call_code.done": ("🤖 Ran code.", "complete"),
-        "response.code_interpreter_call.completed": ("🤖 Ran code.", "complete"),
-        "response.code_interpreter_call.in_progress": (
-            "🤖 Running code...",
-            "complete",
-        ),
-        "response.code_interpreter_call.interpreting": (
-            "🤖 Running code...",
-            "complete",
-        ),
         "response.completed": (" ", "complete"),
     }
 
@@ -155,13 +141,10 @@ def update_status(status_container, event):
 async def run_agent(message):
     with st.chat_message("ai"):
         status_container = st.status("⏳", expanded=False)
-        code_placeholder = st.empty()
         image_placeholder = st.empty()
         text_placeholder = st.empty()
         response = ""
-        code_response = ""
 
-        st.session_state["code_placeholder"] = code_placeholder
         st.session_state["image_placeholder"] = image_placeholder
         st.session_state["text_placeholder"] = text_placeholder
 
@@ -180,17 +163,13 @@ async def run_agent(message):
                     response += event.data.delta
                     text_placeholder.write(response.replace("$", "\$"))
 
-                if event.data.type == "response.code_interpreter_call_code.delta":
-                    code_response += event.data.delta
-                    code_placeholder.code(code_response)
-
                 elif event.data.type == "response.image_generation_call.partial_image":
                     image = base64.b64decode(event.data.partial_image_b64)
                     image_placeholder.image(image)
 
 
 prompt = st.chat_input(
-    "Write a message for your assistant",
+    "Tell your Life Coach about your goals...",
     accept_file=True,
     file_type=[
         "txt",
@@ -202,8 +181,6 @@ prompt = st.chat_input(
 
 if prompt:
 
-    if "code_placeholder" in st.session_state:
-        st.session_state["code_placeholder"].empty()
     if "image_placeholder" in st.session_state:
         st.session_state["image_placeholder"].empty()
     if "text_placeholder" in st.session_state:
