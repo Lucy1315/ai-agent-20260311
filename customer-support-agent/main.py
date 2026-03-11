@@ -55,10 +55,10 @@ async def run_agent(audio_input):
 
     with st.chat_message("ai"):
         status_container = st.status("⏳ Processing voice message...")
+
         try:
 
             audio_array = convert_audio(audio_input)
-
             audio = AudioInput(buffer=audio_array)
 
             workflow = CustomWorkflow(context=user_account_ctx)
@@ -81,7 +81,6 @@ async def run_agent(audio_input):
             async for event in result.stream():
                 if event.type == "voice_stream_event_audio":
                     player.write(event.data)
-
         except InputGuardrailTripwireTriggered:
             st.write("I can't help you with that.")
 
