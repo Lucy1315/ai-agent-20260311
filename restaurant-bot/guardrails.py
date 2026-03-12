@@ -109,6 +109,29 @@ UNPROFESSIONAL_TERMS = {
 }
 
 
+def extract_text(input_data) -> str:
+    """input_guardrail의 input은 str 또는 대화 히스토리 리스트일 수 있음"""
+    if isinstance(input_data, str):
+        return input_data
+    if isinstance(input_data, list):
+        parts = []
+        for item in input_data:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                content = item.get("content", "")
+                if isinstance(content, str):
+                    parts.append(content)
+                elif isinstance(content, list):
+                    for block in content:
+                        if isinstance(block, dict) and block.get("type") == "input_text":
+                            parts.append(block.get("text", ""))
+                        elif isinstance(block, dict) and block.get("text"):
+                            parts.append(block["text"])
+        return " ".join(parts)
+    return str(input_data)
+
+
 def normalize_text(text: str) -> str:
     return " ".join(text.lower().split())
 
@@ -185,9 +208,11 @@ else:  # pragma: no cover
 async def restaurant_input_guardrail(
     wrapper: RunContextWrapper[RestaurantContext],
     agent: Agent[RestaurantContext],
-    input: str,
+    input,
 ):
-    if contains_inappropriate_language(input):
+    text = extract_text(input)
+
+    if contains_inappropriate_language(text):
         result = RestaurantInputGuardrailOutput(
             is_off_topic=False,
             has_inappropriate_language=True,
@@ -198,7 +223,7 @@ async def restaurant_input_guardrail(
             tripwire_triggered=True,
         )
 
-    if not is_restaurant_related_message(input):
+    if not is_restaurant_related_message(text):
         result = RestaurantInputGuardrailOutput(
             is_off_topic=True,
             has_inappropriate_language=False,
