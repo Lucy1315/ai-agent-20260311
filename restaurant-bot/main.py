@@ -43,7 +43,7 @@ async def paint_history():
                     st.write(message["content"])
                 else:
                     if message["type"] == "message":
-                        st.write(message["content"][0]["text"].replace("$", "\$"))
+                        st.write(message["content"][0]["text"].replace("$", r"\$"))
 
 
 asyncio.run(paint_history())
@@ -70,7 +70,7 @@ async def run_agent(message):
 
                     if event.data.type == "response.output_text.delta":
                         response += event.data.delta
-                        text_placeholder.write(response.replace("$", "\$"))
+                        text_placeholder.write(response.replace("$", r"\$"))
 
                 elif event.type == "agent_updated_stream_event":
 
